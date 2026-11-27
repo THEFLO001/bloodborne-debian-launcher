@@ -49,7 +49,3 @@ The launcher settings are saved in `~/.config/bbport-launcher/settings.json`; ga
 ## Project status
 
 The launcher and game startup have been verified on Debian 13 with an NVIDIA GTX 1050 Ti (4 GB VRAM). Performance depends on the GPU and driver; this test system reached roughly 23 FPS in a gameplay scene at 1920×1080 output with FSR 3. The source is a community compatibility project and may need additional work for other GPUs or systems.
-
-## License
-
-See [LICENSE](LICENSE). Third-party component licenses are in `licenses/` and alongside their source code.
