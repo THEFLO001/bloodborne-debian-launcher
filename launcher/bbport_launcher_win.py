@@ -2458,7 +2458,7 @@ class Launcher:
         self.update_button.pack(fill='x')
         ttk.Button(buttons, text=_("What's new", 'Что нового'), command=lambda: webbrowser.open(page)).pack(
             fill='x', pady=(4, 0))
-        box.pack(fill='x', padx=(22, 18), pady=(0, 14), before=self.side_note)
+        box.pack(side='bottom', fill='x', padx=(22, 18), pady=(0, 14))
         self.update_box = box
         if not self.process:
             self.status.configure(text=text, fg=GOLD)

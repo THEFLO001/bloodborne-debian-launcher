@@ -49,6 +49,10 @@ elseif (BB_PGO STREQUAL "use")
 endif()
 
 find_package(Vulkan REQUIRED)
+set(BB_VULKAN_HEADERS_DIR "" CACHE PATH "Optional newer Vulkan-Headers include tree")
+if (BB_VULKAN_HEADERS_DIR)
+    include_directories(BEFORE SYSTEM "${BB_VULKAN_HEADERS_DIR}/include")
+endif()
 find_package(fmt REQUIRED)
 find_package(Boost REQUIRED)
 # bbport (Windows): MSYS2 has no magic_enum/miniz packages; the submodules are used instead.
@@ -201,7 +205,8 @@ add_dependencies(bbgpu host_shaders)
 # 529ceb3, with bbnet/vendor-changes.diff) and The Hunter's Dream backend (bbnet/thd, from
 # droogie's bbhost), as Awaken (Awakenchan/BloodBorneButPc) put them together.
 # See bbnet/SHADNET-PORT.md.
-find_package(Protobuf CONFIG REQUIRED)
+# Debian ships CMake's FindProtobuf module rather than a protobuf-config.cmake file.
+find_package(Protobuf REQUIRED)
 set(BBNET_VENDOR "${CMAKE_CURRENT_SOURCE_DIR}/bbnet/vendor/shadps4")
 set(SHADNET_PROTO_OUT "${CMAKE_CURRENT_BINARY_DIR}/shadnet_proto_gen")
 file(MAKE_DIRECTORY "${SHADNET_PROTO_OUT}")
@@ -242,6 +247,11 @@ if (WIN32)
     target_include_directories(bbnet PRIVATE "${MINIUPNPC_INCLUDE}")
     target_compile_definitions(bbnet PRIVATE MINIUPNP_STATICLIB)
     target_link_libraries(bbnet PRIVATE "${MINIUPNPC_LIBRARY}")
+else()
+    find_path(MINIUPNPC_INCLUDE miniupnpc.h PATH_SUFFIXES miniupnpc REQUIRED)
+    target_include_directories(bbnet PRIVATE "${MINIUPNPC_INCLUDE}")
+    pkg_check_modules(MINIUPNPC REQUIRED IMPORTED_TARGET miniupnpc)
+    target_link_libraries(bbnet PRIVATE PkgConfig::MINIUPNPC)
 endif()
 target_compile_definitions(bbnet PRIVATE BOOST_ASIO_STANDALONE NDEBUG)
 target_compile_options(bbnet PRIVATE -Wno-deprecated-declarations -Wno-missing-field-initializers)
@@ -282,9 +292,9 @@ if (WIN32)
     # Quoted: the build works from a folder with spaces in its path (after PR #72).
     target_compile_options(bbgpu PRIVATE
         "SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/shim/bb_win_compat.h\"")
-    target_include_directories(bbgpu PRIVATE third_party/xbyak)
     target_link_libraries(bbgpu PUBLIC Vulkan::Vulkan ws2_32 bcrypt ntdll synchronization winmm)
 else()
+    target_include_directories(bbgpu PRIVATE third_party/xbyak)
     target_link_libraries(bbgpu PUBLIC PkgConfig::X11)
 endif()
 

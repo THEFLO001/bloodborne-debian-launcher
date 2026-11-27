@@ -20,6 +20,10 @@ VK_DEFINE_HANDLE(VmaAllocator)
 
 namespace Vulkan {
 
+// VK_DRIVER_ID_MESA_KOSMICKRISP is value 28 in the Vulkan registry. Debian 13's
+// 1.4.309 headers predate the generated C++ enum spelling, so keep the numeric value portable.
+inline constexpr vk::DriverId MesaKosmickrispDriverId = static_cast<vk::DriverId>(28);
+
 /// bbport: an allocation the VRAM budget refused, made past it instead (system memory if need
 /// be). Logged once per kind ("image", "buffer").
 void NoteOverBudget(const char* what);
@@ -455,7 +459,7 @@ public:
 
     /// Returns the maximum number of samplers that can be allocated at once.
     u32 GetMaxSamplerAllocationCount() const {
-        if (driver_id == vk::DriverId::eMesaKosmickrisp) {
+        if (driver_id == MesaKosmickrispDriverId) {
             // FIXME: KosmicKrisp has an internal 1024 unique sampler limit before
             // vkCreateSampler starts returning VK_ERROR_OUT_OF_HOST_MEMORY. Work
             // around this for now by reducing the value to 1024.

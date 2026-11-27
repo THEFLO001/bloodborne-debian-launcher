@@ -2,6 +2,8 @@
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
 mkdir -p out
+gpu_build=${BB_GPU_BUILD_DIR:-out/gpu}
+build_jobs=${BB_BUILD_JOBS:-2}
 # Windows: MSYS2 CLANG64 (packages in packaging/windows/README.md). The GPU library is static
 # there and CMake links bb-probe.exe as well; no PGO (GCC-only flags), LTO off by default.
 case $(uname -s) in
@@ -69,17 +71,25 @@ for patch in gpu/patches/fsr-vulkan/*.patch; do
         git -C gpu/third_party/fsr-vulkan apply "$PWD/$patch"
     fi
 done
-cmake -S gpu -B out/gpu -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBB_PGO="$pgo" \
-    -DBB_LTO="${BB_LTO:-ON}" -DBB_PGO_DIR="$PWD/pgo" >/dev/null
+cmake -U 'pkgcfg_lib_FFMPEG_*' -S gpu -B "$gpu_build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBB_PGO="$pgo" \
+    -DBB_LTO="${BB_LTO:-ON}" -DBB_PGO_DIR="$PWD/pgo" \
+    -DBB_VULKAN_HEADERS_DIR="${BB_VULKAN_HEADERS_DIR:-}" >/dev/null
 echo "GPU library: PGO $pgo, LTO ${BB_LTO:-ON}"
 # A failed GPU build must stop here: an older libbbgpu.so would otherwise be used silently.
-if ! ninja -C out/gpu bbgpu > out/gpu-build.log 2>&1; then
+if ! ninja -j "$build_jobs" -C "$gpu_build" bbgpu > out/gpu-build.log 2>&1; then
     grep -v '^\[' out/gpu-build.log | tail -40 >&2
     echo 'GPU library build failed (full log: out/gpu-build.log)' >&2; exit 1
 fi
 # $ORIGIN/gpu: packaged copies keep the library next to the binary without patching it.
-gpu=(-Lout/gpu -lbbgpu -Wl,-rpath,'$ORIGIN/gpu' -Wl,-rpath,"$PWD/out/gpu" -rdynamic)
-runtime=(src/runtime*.c)
+gpu=(-L"$gpu_build" -lbbgpu -Wl,-rpath,'$ORIGIN/gpu' -Wl,-rpath,"$PWD/$gpu_build" -rdynamic)
+# Keep the native probe's feature modules in sync with the Windows target. These
+# are also needed on Linux: runtime_pad and the menu/input hooks call into them.
+runtime=(src/runtime*.c src/cloth_rate.c src/engine_hooks.c src/engine_features.c
+    src/pc_menu.c src/rebirth.c src/ending_trace.c src/input_bindings.c
+    src/mouse_camera.c src/key_prompts.c src/menu_pointer.c src/occlusion_queries.c
+    src/wind_pace.c src/blur_kernel.c src/render_jobs.c src/effect_step_gate.c
+    src/effect_smooth_steps.c src/light_blink.c src/water_gate.c src/frame_time.c)
 # Third-party decoders: compiled once, without this project's -Werror policy.
 atrac9=(third_party/LibAtrac9/C/src/*.c)
 if [[ ! -f out/libatrac9.a || -n $(find third_party/LibAtrac9/C/src -newer out/libatrac9.a -name '*.c') ]]; then
